@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>C4C Admin Portal</title>
+<style>
+:root{--red:#c62828;--green:#137a48;--blue:#174e95;--dark:#17212b;--light:#f4f6f8;--border:#dce2e8;--card:#fff;--muted:#52606d;--sec:#e8edf2;--warn-bg:#fff0c2;--warn-fg:#654800;--err-bg:#fde4e4;--err-fg:#8a1c1c;--ok-bg:#e9f3ed;--ok-fg:#0d5c36;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dark:#e8edf2;--light:#10161c;--border:#2b3742;--card:#18212a;--muted:#a3b1bf;--sec:#26323d;--warn-bg:#4a3a0a;--warn-fg:#ffe9a6;--err-bg:#4a1b1b;--err-fg:#ffc9c9;--ok-bg:#16342a;--ok-fg:#9be3bf;color-scheme:dark}}
+:root[data-theme="dark"]{--dark:#e8edf2;--light:#10161c;--border:#2b3742;--card:#18212a;--muted:#a3b1bf;--sec:#26323d;--warn-bg:#4a3a0a;--warn-fg:#ffe9a6;--err-bg:#4a1b1b;--err-fg:#ffc9c9;--ok-bg:#16342a;--ok-fg:#9be3bf;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--light);color:var(--dark)}
+.container{max-width:640px;margin:auto;padding:16px}
+h1{font-size:24px;margin:8px 0}h2{font-size:19px;margin:0 0 10px}
+.card{background:var(--card);padding:16px;border-radius:14px;margin-bottom:14px;border:1px solid var(--border)}
+.note{background:var(--warn-bg);color:var(--warn-fg);padding:12px;border-radius:10px;font-size:14px;margin-bottom:14px}
+.errs{background:var(--err-bg);color:var(--err-fg);padding:10px 10px 10px 28px;border-radius:8px;margin:8px 0;font-size:14px}
+.warns{background:var(--warn-bg);color:var(--warn-fg);padding:10px 10px 10px 28px;border-radius:8px;margin:8px 0;font-size:14px}
+.ok{background:var(--ok-bg);color:var(--ok-fg);padding:10px;border-radius:8px;font-weight:bold;font-size:14px}
+.bad{background:var(--err-bg);color:var(--err-fg);padding:10px;border-radius:8px;font-weight:bold;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--dark)}
+input,select,textarea{font:inherit;font-size:16px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--dark);width:100%}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical}
+.wide{grid-column:1/-1}
+button{font:inherit;font-weight:bold;border:none;border-radius:10px;padding:13px 16px;background:var(--blue);color:#fff;cursor:pointer}
+button.sec{background:var(--sec);color:var(--dark)}
+button.sm{padding:7px 10px;font-size:13px;background:var(--sec);color:var(--dark)}
+button.del{color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #edb41c;outline-offset:2px}
+.row{display:flex;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
+.row span{flex:1;overflow-wrap:anywhere}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.msg{font-size:14px;color:var(--muted);min-height:20px;margin-top:8px}
+pre,textarea.code{font-family:monospace;font-size:12px}
+.hidden{display:none!important}
+fieldset:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<main class="container">
+<h1>C4C Admin Portal</h1>
+<div class="note">Admin tool for the AED page. Sign-in uses claude.ai accounts: only people the owner shares this page with as Editor can change the shared data, and the server enforces that. Viewers can read but not edit. Demo mode uses fictional data only.</div>
+
+<section class="card" id="conn" aria-live="polite">
+  <h2>Account and shared data</h2>
+  <div id="connState" class="note" style="margin:0">Connecting&hellip;</div>
+  <div class="bar">
+    <button id="saveBtn" type="button" class="hidden">Save to shared database</button>
+    <button id="loadBtn" type="button" class="sec hidden">Discard my changes and load the shared version</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Data set</h2>
+  <label>Mode
+    <select id="mode"><option value="demo">Demo (fictional data)</option><option value="production">Production (strict checks)</option></select>
+  </label>
+  <div class="bar">
+    <button class="sec" id="resetBtn" type="button">Reset to demo data</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+</section>
+
+<section class="card" id="validation"></section>
+<fieldset id="editFS" style="border:0;padding:0;margin:0;min-width:0"><div id="editors"></div>
+
+<section class="card">
+  <h2>Export</h2>
+  <p style="font-size:14px;margin-top:0">Copy this JSON into the <code>c4c-data</code> block of the AED page.</p>
+  <textarea id="exportBox" class="code" rows="10" readonly></textarea>
+  <div class="bar"><button id="copyBtn" type="button">Copy JSON</button></div>
+</section>
+
+<section class="card">
+  <h2>Import</h2>
+  <textarea id="importBox" class="code" rows="6" placeholder="Paste a data JSON here"></textarea>
+  <div class="bar"><button class="sec" id="importBtn" type="button">Load pasted JSON</button></div>
+</section>
+</fieldset>
+
+<section class="card" id="auditCard">
+  <h2>Change history</h2>
+  <div id="auditList" style="font-size:14px">Available when signed in.</div>
+</section>
+</main>
+
+<script type="application/json" id="seed">
+{"schemaVersion":1,"dataMode":"demo",
+"campuses":[{"id":"DEMO","name":"Demonstration Campus","securityPhone":null,"timeZone":"America/Edmonton","status":"demo"}],
+"buildings":[{"id":"DEMO-EUB","campusId":"DEMO","name":"Example University Building","address":"Fictional address \u2014 demo only","hours":"Illustrative access hours"}],
+"qrLocations":[{"id":"A-1","buildingId":"DEMO-EUB","floor":"Ground Floor","entrance":"West Entrance","mapPoint":{"x":38,"y":150},"status":"demo","lastVerified":null}],
+"aeds":[
+{"id":"AED-01","buildingId":"DEMO-EUB","name":"Main Hall AED","floor":"Ground Floor","landmark":"Beside the main hallway","accessible":true,"hours":"Illustrative access hours","access":{"type":"always"},"mapPoint":{"x":170,"y":65},"status":"demo","lastVerified":null},
+{"id":"AED-02","buildingId":"DEMO-EUB","name":"East Entrance AED","floor":"Ground Floor","landmark":"Near the east entrance","accessible":true,"hours":"7:00 AM to 10:00 PM daily (illustrative)","access":{"type":"scheduled","windows":[{"days":[0,1,2,3,4,5,6],"open":"07:00","close":"22:00"}]},"mapPoint":{"x":300,"y":150},"status":"demo","lastVerified":null},
+{"id":"AED-03","buildingId":"DEMO-EUB","name":"South Corridor AED","floor":"Ground Floor","landmark":"At the south corridor","accessible":true,"hours":"Illustrative access hours","access":{"type":"always"},"mapPoint":{"x":170,"y":260},"status":"demo","lastVerified":null}],
+"routes":[
+{"id":"A-1__AED-01","qrId":"A-1","aedId":"AED-01","distance":35,"path":[[38,150],[170,150],[170,65]],"directions":["Continue along the main hallway.","Turn left at the central corridor.","Locate the demonstration AED cabinet."],"lastVerified":null},
+{"id":"A-1__AED-02","qrId":"A-1","aedId":"AED-02","distance":70,"path":[[38,150],[300,150]],"directions":["Continue straight along the main hallway.","Proceed toward the east entrance.","Locate the demonstration AED cabinet."],"lastVerified":null},
+{"id":"A-1__AED-03","qrId":"A-1","aedId":"AED-03","distance":110,"path":[[38,150],[170,150],[170,260]],"directions":["Proceed to the central hallway.","Turn right toward the south corridor.","Locate the demonstration AED cabinet."],"lastVerified":null}]}
+</script>
+
+<script>
+const clone = o => JSON.parse(JSON.stringify(o));
+const seed = JSON.parse(document.getElementById("seed").textContent);
+let data = clone(seed);
+const editing = {};
+const $ = id => document.getElementById(id);
+
+let hadLocalDraft = false;
+try {
+  const saved = localStorage.getItem("c4c-draft");
+  if (saved) { data = normalize(JSON.parse(saved)); hadLocalDraft = true; }
+} catch (e) {}
+
+function normalize(d) {
+  ["campuses","buildings","qrLocations","aeds","routes"].forEach(c => {
+    if (!Array.isArray(d[c])) throw new Error("Missing list: " + c);
+  });
+  d.schemaVersion = d.schemaVersion || 1;
+  d.dataMode = d.dataMode === "production" ? "production" : "demo";
+  return d;
+}
+
+function storeLocal() {
+  try { localStorage.setItem("c4c-draft", JSON.stringify(data)); } catch (e) {}
+}
+
+// Every user edit goes through persist(): keep a local copy and mark unsaved.
+function persist() {
+  storeLocal();
+  if (typeof markDirty === "function") markDirty();
+}
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  kids.flat().filter(k => k != null && k !== false).forEach(k => n.append(k));
+  return n;
+}
+
+const num = s => (s === "" ? NaN : Number(s));
+const pointOf = v => ({ x: num(v.mapX), y: num(v.mapY) });
+const dateOrNull = s => s || null;
+
+// Collection definitions: fields are [name, label, type]
+const T = {
+  campuses: {
+    title: "Campuses",
+    fields: [["id","ID (e.g. UALBERTA)"],["name","Name"],["securityPhone","Campus security phone (verified)"],["timeZone","Time zone (e.g. America/Edmonton)"],["status","Status","sel:demo|active"]],
+    toRec: v => ({ id: v.id, name: v.name, securityPhone: v.securityPhone || null, timeZone: v.timeZone || "America/Edmonton", status: v.status }),
+    toForm: r => ({ ...r, securityPhone: r.securityPhone || "" }),
+    line: r => r.id + " \u2014 " + r.name
+  },
+  buildings: {
+    title: "Buildings",
+    fields: [["id","ID"],["name","Name"],["campusId","Campus","ref:campuses"],["address","Street address"],["hours","Building hours (text)","area"]],
+    toRec: v => ({ id: v.id, campusId: v.campusId, name: v.name, address: v.address, hours: v.hours }),
+    toForm: r => ({ ...r }),
+    line: r => r.id + " \u2014 " + r.name
+  },
+  qrLocations: {
+    title: "QR signs",
+    fields: [["id","QR ID (e.g. LISTER-01)"],["buildingId","Building","ref:buildings"],["floor","Floor"],["entrance","Entrance or landmark"],["mapX","Map X","number"],["mapY","Map Y","number"],["status","Status","sel:demo|active"],["lastVerified","Last verified","date"]],
+    toRec: v => ({ id: v.id, buildingId: v.buildingId, floor: v.floor, entrance: v.entrance, mapPoint: pointOf(v), status: v.status, lastVerified: dateOrNull(v.lastVerified) }),
+    toForm: r => ({ ...r, mapX: r.mapPoint ? r.mapPoint.x : "", mapY: r.mapPoint ? r.mapPoint.y : "", lastVerified: r.lastVerified || "" }),
+    line: r => r.id + " \u2014 " + r.entrance
+  },
+  aeds: {
+    title: "AEDs",
+    fields: [["id","AED ID"],["name","Name"],["buildingId","Building","ref:buildings"],["floor","Floor"],["landmark","Room or landmark"],["accessible","Physically accessible","check"],["accessType","Access","sel:always|scheduled"],["open","Opens (HH:MM)"],["close","Closes (HH:MM)"],["days","Open days (0=Sun to 6=Sat, comma-separated)"],["hours","Hours shown to users"],["mapX","Map X","number"],["mapY","Map Y","number"],["status","Status","sel:demo|active|out_of_service"],["lastVerified","Last verified","date"]],
+    toRec: v => ({
+      id: v.id, buildingId: v.buildingId, name: v.name, floor: v.floor, landmark: v.landmark,
+      accessible: !!v.accessible, hours: v.hours,
+      access: v.accessType === "scheduled"
+        ? { type: "scheduled", windows: [{ days: v.days.split(",").map(s => s.trim()).filter(Boolean).map(Number), open: v.open, close: v.close }] }
+        : { type: "always" },
+      mapPoint: pointOf(v), status: v.status, lastVerified: dateOrNull(v.lastVerified)
+    }),
+    toForm: r => {
+      const w = r.access && r.access.type === "scheduled" ? (r.access.windows || [])[0] || {} : {};
+      return { ...r, accessType: r.access ? r.access.type : "always", open: w.open || "", close: w.close || "",
+        days: (w.days || []).join(","), mapX: r.mapPoint ? r.mapPoint.x : "", mapY: r.mapPoint ? r.mapPoint.y : "",
+        lastVerified: r.lastVerified || "" };
+    },
+    line: r => r.id + " \u2014 " + r.name
+  },
+  routes: {
+    title: "Routes (QR sign to AED)",
+    fields: [["qrId","From QR sign","ref:qrLocations"],["aedId","To AED","ref:aeds"],["distance","Distance (m)","number"],["path","Map path: x,y points separated by spaces","area"],["directions","Walking directions, one step per line","area"],["lastVerified","Last verified","date"]],
+    toRec: v => ({
+      id: v.qrId + "__" + v.aedId, qrId: v.qrId, aedId: v.aedId, distance: num(v.distance),
+      path: v.path.split(/\s+/).filter(Boolean).map(p => p.split(",").map(Number)),
+      directions: v.directions.split("\n").map(s => s.trim()).filter(Boolean),
+      lastVerified: dateOrNull(v.lastVerified)
+    }),
+    toForm: r => ({ ...r, path: (r.path || []).map(p => p.join(",")).join(" "), directions: (r.directions || []).join("\n"), lastVerified: r.lastVerified || "" }),
+    line: r => r.qrId + " \u2192 " + r.aedId + " (" + r.distance + " m)"
+  }
+};
+
+const optLabel = r => r.id + (r.name ? " \u2014 " + r.name : r.entrance ? " \u2014 " + r.entrance : "");
+
+function field([n, l, type = "text"]) {
+  let input;
+  if (type === "area") input = el("textarea", { name: n, rows: "3" });
+  else if (type === "check") input = el("input", { type: "checkbox", name: n, checked: "" });
+  else if (type.startsWith("sel:") || type.startsWith("ref:")) {
+    input = el("select", { name: n });
+    if (type.startsWith("ref:")) {
+      input.append(el("option", { value: "" }, "Select\u2026"));
+      data[type.slice(4)].forEach(r => input.append(el("option", { value: r.id }, optLabel(r))));
+    } else type.slice(4).split("|").forEach(o => input.append(el("option", { value: o }, o)));
+  } else input = el("input", { name: n, type: type === "number" ? "number" : type === "date" ? "date" : "text", step: "any" });
+  const wide = type === "area" || n === "hours" || n === "days";
+  return el("label", { class: (type === "check" ? "chk " : "") + (wide ? "wide" : "") }, l, input);
+}
+
+function collect(form) {
+  const v = {};
+  [...form.elements].forEach(e => {
+    if (!e.name) return;
+    v[e.name] = e.type === "checkbox" ? e.checked : e.value.trim();
+  });
+  return v;
+}
+
+function fill(form, values) {
+  [...form.elements].forEach(e => {
+    if (!e.name) return;
+    const val = values[e.name];
+    if (e.type === "checkbox") e.checked = !!val;
+    else e.value = val == null ? "" : val;
+  });
+}
+
+function say(text) { $("msg").textContent = text; }
+
+function save(c, form) {
+  const t = T[c];
+  const rec = t.toRec(collect(form));
+  const i = data[c].findIndex(r => r.id === editing[c]);
+  const clash = data[c].some(r => r.id === rec.id && r.id !== editing[c]);
+  if (!rec.id || rec.id === "__") { say("Fill in the ID or the route endpoints first."); return; }
+  if (clash) { say(t.title + ": ID " + rec.id + " already exists. Use Edit on it instead."); return; }
+  if (i >= 0) data[c][i] = rec; else data[c].push(rec);
+  delete editing[c];
+  say("Saved " + rec.id + ". Check the problems list above.");
+  persist();
+  renderAll();
+}
+
+function renderEditor(c) {
+  const t = T[c];
+  const form = el("form", { class: "grid", "data-c": c }, t.fields.map(field));
+  form.addEventListener("submit", e => { e.preventDefault(); save(c, form); });
+  const bar = el("div", { class: "bar wide" },
+    el("button", { type: "submit" }, "Save"),
+    el("button", { type: "button", class: "sec", onclick: () => { delete editing[c]; form.reset(); say(""); } }, "Clear"));
+  form.append(bar);
+  const list = el("div", {}, data[c].map(r => el("div", { class: "row" },
+    el("span", {}, t.line(r)),
+    el("button", { type: "button", class: "sm", onclick: () => { editing[c] = r.id; fill(form, t.toForm(r)); form.scrollIntoView({ block: "center" }); } }, "Edit"),
+    el("button", { type: "button", class: "sm del", onclick: () => { data[c] = data[c].filter(x => x.id !== r.id); persist(); renderAll(); } }, "Delete"))));
+  return el("section", { class: "card" }, el("h2", {}, t.title), form, el("div", { style: "margin-top:10px" }, list));
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validate(d) {
+  const E = [], W = [], prod = d.dataMode === "production";
+  const ids = c => new Set(d[c].map(r => r.id));
+  const C = ids("campuses"), B = ids("buildings"), Q = ids("qrLocations"), A = ids("aeds");
+  Object.keys(T).forEach(c => {
+    const seen = new Set();
+    d[c].forEach(r => {
+      if (!r.id) E.push(T[c].title + ": a record has no ID");
+      else if (seen.has(r.id)) E.push(T[c].title + ": duplicate ID " + r.id);
+      seen.add(r.id);
+    });
+  });
+  const campusOf = id => { const b = d.buildings.find(x => x.id === id); return b && b.campusId; };
+  const pt = (r, w) => (Number.isFinite(r.mapPoint && r.mapPoint.x) && Number.isFinite(r.mapPoint && r.mapPoint.y)) || E.push(w + ": map point needs numbers");
+
+  d.campuses.forEach(c => {
+    if (!c.name) E.push("Campus " + c.id + ": name missing");
+    try { new Intl.DateTimeFormat("en-US", { timeZone: c.timeZone }); } catch (e) { E.push("Campus " + c.id + ": invalid time zone"); }
+    if (!c.securityPhone) (prod ? E : W).push("Campus " + c.id + ": security phone not set");
+  });
+  d.buildings.forEach(b => {
+    if (!C.has(b.campusId)) E.push("Building " + b.id + ": campus not found");
+    if (!b.address) (prod ? E : W).push("Building " + b.id + ": address missing");
+  });
+  d.qrLocations.forEach(q => {
+    if (!B.has(q.buildingId)) E.push("QR " + q.id + ": building not found");
+    pt(q, "QR " + q.id);
+  });
+  d.aeds.forEach(a => {
+    if (!B.has(a.buildingId)) E.push("AED " + a.id + ": building not found");
+    pt(a, "AED " + a.id);
+    if (a.access && a.access.type === "scheduled") {
+      const w = (a.access.windows || [])[0] || {};
+      if (!TIME.test(w.open || "") || !TIME.test(w.close || "") || w.open >= w.close)
+        E.push("AED " + a.id + ": hours need valid open and close times (HH:MM, open before close)");
+      if (!(w.days || []).length || w.days.some(n => !(n >= 0 && n <= 6)))
+        E.push("AED " + a.id + ": open days must be numbers 0 to 6 (0 = Sunday)");
+    }
+  });
+  d.routes.forEach(r => {
+    const w = "Route " + r.id;
+    if (!Q.has(r.qrId)) E.push(w + ": QR sign not found");
+    if (!A.has(r.aedId)) E.push(w + ": AED not found");
+    if (Q.has(r.qrId) && A.has(r.aedId)) {
+      const q = d.qrLocations.find(x => x.id === r.qrId), a = d.aeds.find(x => x.id === r.aedId);
+      if (campusOf(q.buildingId) !== campusOf(a.buildingId)) E.push(w + ": QR sign and AED are on different campuses");
+    }
+    if (!(r.distance > 0)) E.push(w + ": distance must be above 0");
+    if (!Array.isArray(r.path) || r.path.length < 2 || r.path.some(p => !(Number.isFinite(p[0]) && Number.isFinite(p[1])))) E.push(w + ": path needs 2 or more numeric points");
+    if (!(r.directions || []).length) E.push(w + ": walking directions missing");
+  });
+  d.qrLocations.forEach(q => {
+    const n = d.routes.filter(r => r.qrId === q.id).length;
+    if (!n) E.push("QR " + q.id + ": no routes, so it cannot recommend any AED");
+    else if (n < 3) W.push("QR " + q.id + ": only " + n + " route(s); the fallback plan needs 3");
+  });
+  d.aeds.forEach(a => {
+    if (!d.routes.some(r => r.aedId === a.id)) W.push("AED " + a.id + ": no route from any QR sign, so it is never recommended");
+  });
+  let unverified = 0, stale = 0, demo = 0;
+  [...d.qrLocations, ...d.aeds, ...d.routes].forEach(r => {
+    const t = r.lastVerified ? new Date(r.lastVerified) : null;
+    if (!t || isNaN(t)) unverified++;
+    else if ((Date.now() - t) / 864e5 > 30) stale++;
+    if (r.status === "demo") demo++;
+  });
+  if (unverified) (prod ? E : W).push(unverified + " record(s) have no verification date");
+  if (stale) W.push(stale + " record(s) were verified more than 30 days ago");
+  if (prod && demo) E.push(demo + " record(s) are still marked demo");
+  return { E, W };
+}
+
+function renderValidation() {
+  const { E, W } = validate(data);
+  const box = $("validation");
+  box.replaceChildren(el("h2", {}, "Problems"));
+  box.append(E.length
+    ? el("div", { class: "bad" }, "Not ready: " + E.length + " error(s) to fix")
+    : el("div", { class: "ok" }, data.dataMode === "production" ? "No errors. Passes production checks." : "No errors (demo mode)."));
+  if (E.length) box.append(el("ul", { class: "errs" }, E.map(x => el("li", {}, x))));
+  if (W.length) box.append(el("ul", { class: "warns" }, W.map(x => el("li", {}, x))));
+}
+
+function renderAll() {
+  $("mode").value = data.dataMode;
+  const ed = $("editors");
+  ed.replaceChildren(...Object.keys(T).map(renderEditor));
+  renderValidation();
+  $("exportBox").value = JSON.stringify(data, null, 2);
+}
+
+$("mode").addEventListener("change", e => { data.dataMode = e.target.value; persist(); renderAll(); });
+
+$("copyBtn").addEventListener("click", async () => {
+  const box = $("exportBox");
+  try { await navigator.clipboard.writeText(box.value); say("JSON copied."); }
+  catch (e) { box.select(); say("Select and copy the text above manually."); }
+});
+
+$("importBtn").addEventListener("click", () => {
+  try {
+    data = normalize(JSON.parse($("importBox").value));
+    persist(); renderAll(); say("Data loaded.");
+  } catch (e) { say("Could not load: " + e.message); }
+});
+
+let armed = false;
+$("resetBtn").addEventListener("click", e => {
+  if (!armed) { armed = true; e.target.textContent = "Click again to erase your draft"; return; }
+  armed = false; e.target.textContent = "Reset to demo data";
+  data = clone(seed); persist(); renderAll(); say("Reset to demo data.");
+});
+
+
+// ---------- Sign-in and shared database (claude.ai accounts) ----------
+// Who may write is enforced by the server through the page's access rules:
+// only the owner and people shared as Editor can change shared data.
+const DOC = "c4c/dataset", LOCK = "c4c/lock";
+let db = null, userApi = null, myId = null, myName = "", canWrite = false;
+let state = "connecting", stateMsg = "";
+let serverVersion = 0, serverData = null, serverMeta = null;
+let dirty = false, conflict = false, saving = false, firstSnap = true;
+
+function markDirty() { dirty = true; renderConn(); }
+
+function setFormsEnabled() {
+  const ro = state === "ready" && !canWrite;
+  $("editFS").disabled = ro;
+  $("mode").disabled = ro;
+  $("resetBtn").disabled = ro;
+}
+
+function renderConn() {
+  const box = $("connState"), save = $("saveBtn"), load = $("loadBtn");
+  let text, cls = "note";
+  if (state === "connecting") text = "Connecting…";
+  else if (state === "local") text = "Not connected to the shared database (signed out, or opened outside claude.ai). Working on a local draft in this browser only. Nothing you change here reaches anyone else.";
+  else if (state === "error") { text = "Shared database error: " + stateMsg + ". Working locally."; cls = "bad"; }
+  else {
+    const name = myName || "you";
+    const role = canWrite ? "can edit" : "read-only";
+    const meta = serverMeta && serverMeta.updatedAt
+      ? " Shared data is version " + serverVersion + ", saved " + new Date(serverMeta.updatedAt).toLocaleString() + "."
+      : serverVersion ? "" : " The shared database is empty.";
+    text = "Signed in as " + name + " (" + role + ")." + meta;
+    if (conflict) { text += " Someone saved a newer version while you had unsaved changes. Load theirs, or save yours over it."; cls = "bad"; }
+    else if (dirty) text += " You have unsaved changes.";
+    else if (!stateMsg) cls = "ok";
+    if (stateMsg) text += " " + stateMsg;
+  }
+  box.className = cls; box.style.margin = "0";
+  box.textContent = text;
+  save.classList.toggle("hidden", !(state === "ready" && canWrite));
+  save.disabled = saving || (!dirty && !conflict);
+  save.textContent = saving ? "Saving…" : conflict ? "Save mine over the newer version" : "Save to shared database";
+  load.classList.toggle("hidden", !(state === "ready" && (dirty || conflict) && serverData));
+  setFormsEnabled();
+}
+
+function applyServer() {
+  data = normalize(clone(serverData));
+  storeLocal();
+  dirty = false; conflict = false;
+  renderAll();
+}
+
+// Short readable summary of what changed, for the history.
+function summarize(before, after) {
+  const parts = [];
+  Object.keys(T).forEach(c => {
+    const a = new Map(((before && before[c]) || []).map(r => [r.id, JSON.stringify(r)]));
+    const b = new Map((after[c] || []).map(r => [r.id, JSON.stringify(r)]));
+    const add = [...b.keys()].filter(k => !a.has(k));
+    const del = [...a.keys()].filter(k => !b.has(k));
+    const mod = [...b.keys()].filter(k => a.has(k) && a.get(k) !== b.get(k));
+    const bits = [];
+    if (add.length) bits.push("added " + add.join(", "));
+    if (mod.length) bits.push("changed " + mod.join(", "));
+    if (del.length) bits.push("removed " + del.join(", "));
+    if (bits.length) parts.push(T[c].title + ": " + bits.join("; "));
+  });
+  if (before && before.dataMode !== after.dataMode) parts.push("Mode: " + after.dataMode);
+  const out = parts.join(" | ") || "No record changes";
+  return out.length > 600 ? out.slice(0, 597) + "…" : out;
+}
+
+async function saveShared() {
+  if (!db || !canWrite || saving) return;
+  const { E } = validate(data);
+  if (data.dataMode === "production" && E.length) {
+    say("Production data has errors. Fix them before saving."); return;
+  }
+  saving = true; stateMsg = ""; renderConn();
+  const prevVersion = serverVersion;
+  try {
+    const lease = await db.doc(LOCK).acquire({ holder: myId || "editor", ttlMs: 15000 });
+    if (!lease.acquired) { say("Someone else is saving right now. Try again in a few seconds."); return; }
+    const cur = await db.doc(DOC).get();
+    const curV = cur.exists ? (cur.data().version || 0) : 0;
+    if (curV !== serverVersion && !conflict) {
+      conflict = true; say("A newer version was saved by someone else. Review, then save again or load theirs."); return;
+    }
+    const v = curV + 1;
+    const summary = summarize(cur.exists ? cur.data().data : null, data);
+    serverVersion = v;
+    await db.doc(DOC).set({ data: clone(data), version: v, updatedAt: new Date().toISOString(), updatedBy: myId });
+    serverData = clone(data);
+    serverMeta = { updatedAt: new Date().toISOString(), updatedBy: myId };
+    dirty = false; conflict = false;
+    say("Saved as version " + v + ".");
+    try {
+      await db.collection("audit").add({ at: new Date().toISOString(), by: myId, version: v, summary });
+    } catch (e) { say("Saved as version " + v + ", but the history entry failed."); }
+  } catch (e) {
+    serverVersion = prevVersion;
+    if (e && e.code === "invalid_argument") {
+      canWrite = false; say("Your account has read-only access, so the save was refused.");
+    } else if (e && e.code === "quota_exceeded") {
+      say("The database is full: " + (e.message || "") + ".");
+    } else {
+      say("Could not save: " + ((e && (e.message || e.code)) || "unknown error") + ".");
+    }
+  } finally {
+    saving = false; renderConn();
+  }
+}
+
+function renderAudit(snap) {
+  const list = $("auditList");
+  if (snap.empty) { list.textContent = "No saves yet."; return; }
+  const ids = [...new Set(snap.docs.map(d => d.data().by).filter(Boolean))];
+  const draw = names => {
+    list.replaceChildren(...snap.docs.map(d => {
+      const r = d.data();
+      const when = r.at ? new Date(r.at).toLocaleString() : "";
+      const who = (names[r.by] && names[r.by].name) || "Someone";
+      return el("div", { class: "row" },
+        el("span", {}, "v" + (r.version || "?") + " · " + when + " · " + who + ": " + (r.summary || "")));
+    }));
+  };
+  draw({});
+  if (userApi && ids.length && userApi.profiles) {
+    userApi.profiles(ids).then(draw).catch(() => {});
+  }
+}
+
+async function connect() {
+  setFormsEnabled();
+  if (!window.claude || typeof window.claude.use !== "function") { state = "local"; renderConn(); return; }
+  const timer = setTimeout(() => {
+    if (state === "connecting") { state = "local"; renderConn(); }
+    else if (firstSnap) { stateMsg = "The shared data can’t be reached yet."; renderConn(); }
+  }, 10000);
+  try {
+    [db, userApi] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+  } catch (e) { db = null; }
+  if (!db) { clearTimeout(timer); state = "local"; renderConn(); return; }
+
+  if (userApi) {
+    try { myId = await userApi.id(); } catch (e) {}
+    try { const me = await userApi.me(); myName = (me && me.name) || ""; } catch (e) {}
+    try { canWrite = (await userApi.canEdit()) !== false; } catch (e) { canWrite = true; }
+  } else canWrite = true; // unknown: a refused save switches to read-only
+  state = "ready"; renderConn();
+
+  db.doc(DOC).onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if (stateMsg.startsWith("The shared data")) stateMsg = ""; }
+    if (!snap.exists) {
+      serverVersion = 0; serverData = null; serverMeta = null;
+      if (firstSnap) { firstSnap = false; if (canWrite) dirty = true; }
+      renderConn(); return;
+    }
+    const body = snap.data();
+    const v = body.version || 0;
+    if (!firstSnap && v === serverVersion) { renderConn(); return; } // our own save
+    serverVersion = v; serverMeta = { updatedAt: body.updatedAt, updatedBy: body.updatedBy };
+    try { serverData = normalize(clone(body.data)); }
+    catch (e) { stateMsg = "Shared data is unreadable (" + e.message + ")."; renderConn(); return; }
+    if (firstSnap) {
+      firstSnap = false;
+      const differs = JSON.stringify(serverData) !== JSON.stringify(data);
+      if (hadLocalDraft && differs && JSON.stringify(data) !== JSON.stringify(seed)) {
+        dirty = true; conflict = true;
+        say("Your browser has a local draft that differs from the shared data. Choose which to keep.");
+        renderConn(); return;
+      }
+      applyServer(); renderConn(); return;
+    }
+    if (dirty) conflict = true; else applyServer();
+    renderConn();
+  }, err => {
+    clearTimeout(timer);
+    state = err && err.code === "revoked" ? "local" : "error";
+    stateMsg = (err && (err.message || err.code)) || "unavailable";
+    renderConn();
+  });
+
+  db.collection("audit").orderBy("at", "desc").limit(15).onSnapshot(renderAudit, () => {
+    $("auditList").textContent = "History unavailable.";
+  });
+}
+
+$("saveBtn").addEventListener("click", saveShared);
+$("loadBtn").addEventListener("click", () => { if (serverData) { applyServer(); say("Loaded the shared version."); renderConn(); } });
+
+renderAll();
+renderConn();
+connect();
+</script>
+</body>
+</html>

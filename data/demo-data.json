@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "dataMode": "demo",
+  "liveCalling": false,
+  "campuses": [
+    {
+      "id": "DEMO",
+      "name": "Demonstration Campus",
+      "securityPhone": null,
+      "timeZone": "America/Edmonton",
+      "status": "demo"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "DEMO-EUB",
+      "campusId": "DEMO",
+      "name": "Example University Building",
+      "address": "Fictional address — demo only",
+      "hours": "Illustrative access hours"
+    }
+  ],
+  "qrLocations": [
+    {
+      "id": "A-1",
+      "buildingId": "DEMO-EUB",
+      "floor": "Ground Floor",
+      "entrance": "West Entrance",
+      "mapPoint": {
+        "x": 38,
+        "y": 150
+      },
+      "status": "demo",
+      "lastVerified": null
+    }
+  ],
+  "aeds": [
+    {
+      "id": "AED-01",
+      "buildingId": "DEMO-EUB",
+      "name": "Main Hall AED",
+      "floor": "Ground Floor",
+      "landmark": "Beside the main hallway",
+      "accessible": true,
+      "hours": "Illustrative access hours",
+      "mapPoint": {
+        "x": 170,
+        "y": 65
+      },
+      "status": "demo",
+      "lastVerified": null
+    },
+    {
+      "id": "AED-02",
+      "buildingId": "DEMO-EUB",
+      "name": "East Entrance AED",
+      "floor": "Ground Floor",
+      "landmark": "Near the east entrance",
+      "accessible": true,
+      "hours": "7:00 AM to 10:00 PM daily (illustrative)",
+      "access": {
+        "type": "scheduled",
+        "windows": [
+          {
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "open": "07:00",
+            "close": "22:00"
+          }
+        ]
+      },
+      "mapPoint": {
+        "x": 300,
+        "y": 150
+      },
+      "status": "demo",
+      "lastVerified": null
+    },
+    {
+      "id": "AED-03",
+      "buildingId": "DEMO-EUB",
+      "name": "South Corridor AED",
+      "floor": "Ground Floor",
+      "landmark": "At the south corridor",
+      "accessible": true,
+      "hours": "Illustrative access hours",
+      "mapPoint": {
+        "x": 170,
+        "y": 260
+      },
+      "status": "demo",
+      "lastVerified": null
+    }
+  ],
+  "routes": [
+    {
+      "id": "A-1__AED-01",
+      "qrId": "A-1",
+      "aedId": "AED-01",
+      "distance": 35,
+      "path": [
+        [
+          38,
+          150
+        ],
+        [
+          170,
+          150
+        ],
+        [
+          170,
+          65
+        ]
+      ],
+      "directions": [
+        "Continue along the main hallway.",
+        "Turn left at the central corridor.",
+        "Locate the demonstration AED cabinet."
+      ],
+      "lastVerified": null
+    },
+    {
+      "id": "A-1__AED-02",
+      "qrId": "A-1",
+      "aedId": "AED-02",
+      "distance": 70,
+      "path": [
+        [
+          38,
+          150
+        ],
+        [
+          300,
+          150
+        ]
+      ],
+      "directions": [
+        "Continue straight along the main hallway.",
+        "Proceed toward the east entrance.",
+        "Locate the demonstration AED cabinet."
+      ],
+      "lastVerified": null
+    },
+    {
+      "id": "A-1__AED-03",
+      "qrId": "A-1",
+      "aedId": "AED-03",
+      "distance": 110,
+      "path": [
+        [
+          38,
+          150
+        ],
+        [
+          170,
+          150
+        ],
+        [
+          170,
+          260
+        ]
+      ],
+      "directions": [
+        "Proceed to the central hallway.",
+        "Turn right toward the south corridor.",
+        "Locate the demonstration AED cabinet."
+      ],
+      "lastVerified": null
+    }
+  ]
+}
